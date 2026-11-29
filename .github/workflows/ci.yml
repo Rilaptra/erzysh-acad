@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate LISP, Ribbon Manifest & XML
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run LISP & XML validator
+        run: python3 scripts/validate-lisp.py
+
+  build-ribbon:
+    name: Build Native Ribbon (.NET net48)
+    needs: validate
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore src/ErzyshRibbon/ErzyshRibbon.csproj
+
+      - name: Build ErzyshRibbon (Release)
+        run: dotnet build src/ErzyshRibbon/ErzyshRibbon.csproj -c Release --no-restore
+
+      - name: Verify build output
+        shell: pwsh
+        run: |
+          $dll = "src/ErzyshRibbon/bin/Release/net48/ErzyshRibbon.dll"
+          if (-not (Test-Path $dll)) { throw "Missing $dll" }
+          Get-Item $dll | Format-List Name, Length, LastWriteTime
+
+      - name: Upload CI build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ErzyshRibbon-DLL
+          path: src/ErzyshRibbon/bin/Release/net48/ErzyshRibbon.dll
+          retention-days: 7

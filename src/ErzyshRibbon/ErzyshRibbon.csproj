@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Autodesk Civil 3D 2024 / AutoCAD 2024 runtime: .NET Framework 4.8 -->
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>ErzyshRibbon</AssemblyName>
+    <RootNamespace>Erzysh.Ribbon</RootNamespace>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <AssemblyTitle>ERZYSH Toolkit Native Ribbon for Civil 3D / AutoCAD 2024</AssemblyTitle>
+    <Version>4.1.0</Version>
+
+    <!-- Default: pakai NuGet AutoCAD.NET 24.3.0 agar bisa build di GitHub Actions tanpa instalasi AutoCAD -->
+    <!-- Opsional offline: dotnet build -p:UseLocalAcad=true -p:AcadDir="C:\Program Files\Autodesk\AutoCAD 2024" -->
+    <UseLocalAcad Condition="'$(UseLocalAcad)' == ''">false</UseLocalAcad>
+    <AcadDir Condition="'$(AcadDir)' == ''">C:\Program Files\Autodesk\AutoCAD 2024</AcadDir>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(UseLocalAcad)' != 'true'">
+    <PackageReference Include="AutoCAD.NET" Version="24.3.0" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(UseLocalAcad)' == 'true'">
+    <Reference Include="accoremgd">
+      <HintPath>$(AcadDir)\accoremgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="acdbmgd">
+      <HintPath>$(AcadDir)\acdbmgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="acmgd">
+      <HintPath>$(AcadDir)\acmgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AdWindows">
+      <HintPath>$(AcadDir)\AdWindows.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

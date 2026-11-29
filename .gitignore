@@ -1,0 +1,27 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.dll
+*.pdb
+
+# Release / Packaging
+dist/
+*.zip
+
+# AutoCAD / Civil 3D temp & backup files
+*.bak
+*.sv$
+*.dwl
+*.dwl2
+*.log
+*.err
+plot.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
