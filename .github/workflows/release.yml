@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version without leading v (e.g. 4.1.0)'
+        description: 'Release version without leading v (e.g. 4.2.0)'
         required: true
         type: string
 
@@ -65,10 +65,9 @@ jobs:
           $contents = "$bundleRoot/Contents"
           New-Item -ItemType Directory -Force -Path $contents | Out-Null
 
-          # Sync version in PackageContents.xml
+          # Sync version in PackageContents.xml (case-sensitive -creplace agar <?xml version="1.0"?> tetap aman)
           $xml = Get-Content "bundle/PackageContents.xml" -Raw
-          $xml = $xml -replace 'AppVersion="[^"]+"', "AppVersion=`"$v`""
-          $xml = $xml -replace 'Version="[^"]+"', "Version=`"$v`""
+          $xml = ($xml -creplace 'AppVersion="[^"]+"', "AppVersion=`"$v`"") -creplace '(?<=\s)Version="[^"]+"', "Version=`"$v`""
           Set-Content -Path "$bundleRoot/PackageContents.xml" -Value $xml -Encoding UTF8
 
           Copy-Item "src/ErzyshRibbon/bin/Release/net48/ErzyshRibbon.dll" "$contents/ErzyshRibbon.dll" -Force

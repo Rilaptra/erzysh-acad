@@ -53,15 +53,25 @@ try {
         exit 0
     }
 
-    # 4. Update versi di .csproj & PackageContents.xml
-    $csprojNew = $csprojTxt -replace '<Version>[^<]+</Version>', "<Version>$newVer</Version>"
-    Set-Content -Path $csprojPath -Value $csprojNew -Encoding UTF8 -NoNewline
+    # 4. Update versi di .csproj & PackageContents.xml (CASE-SENSITIVE -creplace agar tidak merusak <?xml version="1.0"?>!)
+    $utf8NoBom = New-Object System.Text.UTF8Encoding $false
+    $csprojNew = $csprojTxt -creplace '<Version>[^<]+</Version>', "<Version>$newVer</Version>"
+    [System.IO.File]::WriteAllText((Resolve-Path $csprojPath).Path, $csprojNew, $utf8NoBom)
 
     $pkgTxt = Get-Content $pkgPath -Raw
-    $pkgNew = ($pkgTxt -replace 'AppVersion="[^"]+"', "AppVersion=`"$newVer`"") -replace 'Version="[^"]+"', "Version=`"$newVer`""
-    Set-Content -Path $pkgPath -Value $pkgNew -Encoding UTF8 -NoNewline
+    $pkgNew = ($pkgTxt -creplace 'AppVersion="[^"]+"', "AppVersion=`"$newVer`"") -creplace '(?<=\s)Version="[^"]+"', "Version=`"$newVer`""
+    [System.IO.File]::WriteAllText((Resolve-Path $pkgPath).Path, $pkgNew, $utf8NoBom)
 
-    # 5. Commit, Tag, Push -> memicu GitHub Actions release.yml
+    # 5. Validasi ulang XML setelah bump sebelum commit!
+    if (Get-Command python -ErrorAction SilentlyContinue) {
+        python scripts/validate-lisp.py
+        if ($LASTEXITCODE -ne 0) { Write-Error "Validasi pasca-bump gagal!" }
+    } elseif (Get-Command py -ErrorAction SilentlyContinue) {
+        py scripts/validate-lisp.py
+        if ($LASTEXITCODE -ne 0) { Write-Error "Validasi pasca-bump gagal!" }
+    }
+
+    # 6. Commit, Tag, Push -> memicu GitHub Actions release.yml
     git add $csprojPath $pkgPath
     git commit -m "chore(release): $tag"
     git tag -a $tag -m "Release $tag"
