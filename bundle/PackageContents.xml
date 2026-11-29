@@ -3,7 +3,7 @@
                     AutodeskProduct="AutoCAD"
                     Name="ERZYSH Toolkit Native Ribbon"
                     Description="Data-Driven Native Ribbon Tab ERZYSH + Auto-Loader ERZYSH4.lsp untuk Civil 3D &amp; AutoCAD 2024"
-                    AppVersion="4.1.0"
+                    AppVersion="4.2.1"
                     Author="Rilaptra (Erzysh)"
                     ProductType="Application"
                     ProductCode="{7E9A4B21-8C4F-4E2A-B1C0-4100E2574001}">
@@ -14,13 +14,13 @@
     <RuntimeRequirements OS="Win64" Platform="AutoCAD*|Civil3D" SeriesMin="R24.0" SeriesMax="R24.3" />
 
     <ComponentEntry AppName="ErzyshRibbon"
-                    Version="4.1.0"
+                    Version="4.2.1"
                     ModuleName="./Contents/ErzyshRibbon.dll"
                     AppDescription="ERZYSH Data-Driven Native Ribbon Tab"
                     LoadOnAutoCADStartup="True" />
 
     <ComponentEntry AppName="ErzyshLisp"
-                    Version="4.1.0"
+                    Version="4.2.1"
                     ModuleName="./Contents/ERZYSH4.lsp"
                     AppDescription="ERZYSH4 AutoLISP Toolkit"
                     LoadOnAutoCADStartup="True"
