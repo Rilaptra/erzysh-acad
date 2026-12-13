@@ -30,7 +30,7 @@
 ;; LARGE | EZL    | Auto\nLayout      | EZL | Smart AutoLayout Loop: buat Layout baru + Auto-Zoom Viewport
 ;; SMALL | EZB    | Bulk Text         | EZB | Sinkronisasi isi teks antar-layout berdasarkan posisi
 ;; SMALL | EZP    | Page Num          | EZP | Penomoran halaman etiket otomatis/manual (X dari Y)
-;; SMALL | EZS    | Scale Sync        | EZS | Injeksi skala Viewport (1:XX) otomatis ke teks etiket
+;; SMALL | EZS    | Scale Sync        | EZS | Injeksi skala Viewport (1:XX) otomatis ke teks etiket (konversi satuan Model -> Layout / UTM)
 ;; SMALL | EZT    | Title Sync        | EZT | Samakan teks judul gambar dengan nama Tab Layout
 ;; SMALL | EZR    | Regex Replace     | EZR | Find & Replace teks lintas layout dengan Regular Expression
 ;; SMALL | EZN    | Increment         | EZN | Penomoran berurutan cerdas pada teks atau atribut blok
@@ -58,6 +58,10 @@
 ;; SMALL | RL       | Hot-Reload     | RL  | Reload ERZYSH4.lsp + otomatis refresh Ribbon tanpa restart!
 ;; SMALL | EZAR     | Auto-Reload    | AR  | Toggle ON/OFF Auto-Reload Watcher saat file LISP disimpan
 ;; SMALL | EZRIBBON | Refresh Ribbon | RB  | Muat ulang tab Ribbon dari blok @RIBBON di ERZYSH4.lsp
+;;
+;; PANEL | Lisensi & Update | #D97706
+;; LARGE | EZLICENSE | Status\nLisensi | LIC | Lihat status lisensi (Owner / Pro / Community), HWID perangkat, dan aktivasi License Key
+;; LARGE | EZUPDATE  | Cek\nUpdate     | UPD | Periksa & pasang pembaruan terbaru ERZYSH Toolkit langsung dari GitHub Releases
 ;; @RIBBON-END
 
 (vl-load-com)
@@ -86,6 +90,8 @@
 (or *ez-mem:plotPrefix* (setq *ez-mem:plotPrefix* "Plot 1"))
 (or *ez-mem:plotDir* (setq *ez-mem:plotDir* ""))
 (or *ez-mem:plotOpen* (setq *ez-mem:plotOpen* "0"))
+(or *ez-mem:scaleInUnit* (setq *ez-mem:scaleInUnit* "MM"))
+(or *ez-mem:scaleOutUnit* (setq *ez-mem:scaleOutUnit* "MM"))
 
 ;; 2D Arch, Truss & Hanger Persistent Memory
 (or *ez-mem:segCount* (setq *ez-mem:segCount* 12))
@@ -432,43 +438,58 @@
 )
 
 ;; ==============================================================================
-;; [ SECTION 0.5: STANDARD ERROR HANDLER & UNDO WRAPPER ]
+;; [ SECTION 0.5: STANDARD ERROR HANDLER, LICENSE GATE & UNDO WRAPPER ]
 ;; ==============================================================================
 
-(defun ez:RunProtected (funcSym / *error* ezDoc oldCmd oldFd oldOsm oldBlip) 
-  (setq ezDoc   (vla-get-ActiveDocument (vlax-get-acad-object))
-        oldCmd  (getvar "CMDECHO")
-        oldFd   (getvar "FILEDIA")
-        oldOsm  (getvar "OSMODE")
-        oldBlip (getvar "BLIPMODE")
-  )
-  (setvar "CMDECHO" 0)
-  (vla-StartUndoMark ezDoc)
-
-  (defun *error* (msg) 
-    (ez:ReleaseProbe)
-    (ez:ReleaseTempPlotBox)
-    (ez:RegexReleaseAll)
-    (if oldCmd (setvar "CMDECHO" oldCmd))
-    (if oldFd (setvar "FILEDIA" oldFd))
-    (if oldOsm (setvar "OSMODE" oldOsm))
-    (if oldBlip (setvar "BLIPMODE" oldBlip))
-    (vl-catch-all-apply 'vla-EndUndoMark (list ezDoc))
-    (if (and msg (not (wcmatch (strcase msg) "*BREAK*,*CANCEL*,*EXIT*,*ABORT*"))) 
-      (princ (strcat "\n!!! Error: " msg))
+(defun ez:EnsureLicense (featureName)
+  (cond
+    ((not ez:CheckLicense)
+     (princ "\n[ERZYSH] Modul keamanan ErzyshRibbon.dll belum dimuat. Pasang bundle resmi untuk verifikasi lisensi.\n")
+     nil
     )
-    (princ)
+    ((ez:CheckLicense featureName) T)
+    (T nil)
   )
+)
 
-  (apply funcSym (list ezDoc))
-  (ez:ReleaseProbe)
-  (ez:ReleaseTempPlotBox)
-  (ez:RegexReleaseAll)
-  (vla-EndUndoMark ezDoc)
-  (setvar "CMDECHO" oldCmd)
-  (setvar "FILEDIA" oldFd)
-  (if oldOsm (setvar "OSMODE" oldOsm))
-  (if oldBlip (setvar "BLIPMODE" oldBlip))
+(defun ez:RunProtected (funcSym / *error* ezDoc oldCmd oldFd oldOsm oldBlip) 
+  (if (or (= funcSym 'ez:RunMainMenu) (ez:EnsureLicense (vl-symbol-name funcSym)))
+    (progn
+      (setq ezDoc   (vla-get-ActiveDocument (vlax-get-acad-object))
+            oldCmd  (getvar "CMDECHO")
+            oldFd   (getvar "FILEDIA")
+            oldOsm  (getvar "OSMODE")
+            oldBlip (getvar "BLIPMODE")
+      )
+      (setvar "CMDECHO" 0)
+      (vla-StartUndoMark ezDoc)
+
+      (defun *error* (msg) 
+        (ez:ReleaseProbe)
+        (ez:ReleaseTempPlotBox)
+        (ez:RegexReleaseAll)
+        (if oldCmd (setvar "CMDECHO" oldCmd))
+        (if oldFd (setvar "FILEDIA" oldFd))
+        (if oldOsm (setvar "OSMODE" oldOsm))
+        (if oldBlip (setvar "BLIPMODE" oldBlip))
+        (vl-catch-all-apply 'vla-EndUndoMark (list ezDoc))
+        (if (and msg (not (wcmatch (strcase msg) "*BREAK*,*CANCEL*,*EXIT*,*ABORT*"))) 
+          (princ (strcat "\n!!! Error: " msg))
+        )
+        (princ)
+      )
+
+      (apply funcSym (list ezDoc))
+      (ez:ReleaseProbe)
+      (ez:ReleaseTempPlotBox)
+      (ez:RegexReleaseAll)
+      (vla-EndUndoMark ezDoc)
+      (setvar "CMDECHO" oldCmd)
+      (setvar "FILEDIA" oldFd)
+      (if oldOsm (setvar "OSMODE" oldOsm))
+      (if oldBlip (setvar "BLIPMODE" oldBlip))
+    )
+  )
   (princ)
 )
 
@@ -1197,12 +1218,41 @@
 ;; [ SECTION 1.6: CORE ENGINE — SCALE SYNC (EZS) ]
 ;; ==============================================================================
 
-(defun ez:ApplyScaleToText (cVp targetTextEnt _EZRegex / masterStr nodeBase nodeTxt 
+(defun ez:UnitToMM (uStr / u) 
+  (setq u (strcase (if uStr uStr "MM")))
+  (cond 
+    ((= u "MM") 1.0)
+    ((= u "CM") 10.0)
+    ((= u "DM") 100.0)
+    ((= u "M") 1000.0)
+    ((= u "KM") 1000000.0)
+    ((= u "IN") 25.4)
+    ((= u "FT") 304.8)
+    (T 1.0)
+  )
+)
+
+(defun ez:FormatScaleDenom (val / rounded s) 
+  (if (<= val 0.0) 
+    "0"
+    (progn 
+      (setq rounded (fix (+ val 0.5)))
+      (if (and (>= val 1.0) (< (abs (- val rounded)) 0.05)) 
+        (rtos val 2 0)
+        (progn 
+          (setq s (vl-string-right-trim "0" (rtos val 2 2)))
+          (vl-string-right-trim "." s)
+        )
+      )
+    )
+  )
+)
+
+(defun ez:ApplyScaleToText (masterStr targetTextEnt _EZRegex / nodeBase nodeTxt 
                             exeRgx match0 logicReplaced
                            ) 
-  (setq masterStr (rtos (/ 1.0 (vla-get-CustomScale cVp)) 2 0)
-        nodeBase  (ez:ResolveAnnotation (vlax-ename->vla-object targetTextEnt))
-        nodeTxt   (ez:GetEffectiveText nodeBase)
+  (setq nodeBase (ez:ResolveAnnotation (vlax-ename->vla-object targetTextEnt))
+        nodeTxt  (ez:GetEffectiveText nodeBase)
   )
   (if (and nodeTxt (/= nodeTxt "")) 
     (progn 
@@ -1235,27 +1285,55 @@
   )
 )
 
-(defun ez:RunScale (ezDoc / trObjV cVp _EZRegex target-pick) 
+(defun ez:RunScale (ezDoc / inUnit outUnit trObjV cVp rawScale scaleVal masterStr 
+                    _EZRegex target-pick
+                   ) 
   (ez:Log "VIEWPORT SCALE INJECTOR (EZS)" "H")
   (princ "\n  (INFO) Membaca skala dari Viewport dan memperbarui angka skala '1:XX' pada teks judul.")
+  (setq inUnit  (ez:GetKwordDefault 
+                  "\n 1.) Satuan Gambar di Model Space (Input) [M/Cm/MM]"
+                  '*ez-mem:scaleInUnit*
+                  "M Cm MM"
+                  *ez-mem:scaleInUnit*
+                )
+        outUnit (ez:GetKwordDefault 
+                  "\n 2.) Satuan Kertas/Etiket di Layout (Output) [M/Cm/MM]"
+                  '*ez-mem:scaleOutUnit*
+                  "M Cm MM"
+                  *ez-mem:scaleOutUnit*
+                )
+  )
   (while 
     (not 
-      (and (setq trObjV (car (entsel "\n 1.) Klik Garis Tepi (Border) Viewport sumber skala: "))) 
+      (and (setq trObjV (car (entsel "\n 3.) Klik Garis Tepi (Border) Viewport sumber skala: "))) 
            (ez:IsRealViewport (setq cVp (vlax-ename->vla-object trObjV)))
       )
     )
     (princ "\n(!) Objek bukan Viewport valid! Klik tepat pada garis tepi Viewport.")
   )
+  (setq rawScale  (vla-get-CustomScale cVp)
+        scaleVal  (if (and rawScale (> rawScale 1e-12)) 
+                    (/ (ez:UnitToMM inUnit) (* (ez:UnitToMM outUnit) rawScale))
+                    0.0
+                  )
+        masterStr (ez:FormatScaleDenom scaleVal)
+  )
   (ez:Log 
-    (strcat "Skala Viewport Terdeteksi -> 1:" 
-            (rtos (/ 1.0 (vla-get-CustomScale cVp)) 2 0)
+    (strcat "Skala Terdeteksi (" 
+            inUnit
+            " -> "
+            outUnit
+            ", CustomScale="
+            (rtos rawScale 2 4)
+            ") -> 1:"
+            masterStr
     )
     "I"
   )
   (setq _EZRegex (ez:RegexCreate "(\\d+[\\s~]*:[\\s~]*)(\\d+(?:\\.\\d+)?)" T nil))
 
-  (while (setq target-pick (car (entsel "\n 2.) Klik Teks yang memiliki format '1:XX' (ENTER/ESC = selesai): "))) 
-    (if (ez:ApplyScaleToText cVp target-pick _EZRegex) 
+  (while (setq target-pick (car (entsel "\n 4.) Klik Teks yang memiliki format '1:XX' (ENTER/ESC = selesai): "))) 
+    (if (ez:ApplyScaleToText masterStr target-pick _EZRegex) 
       (ez:Log "Skala berhasil diinjeksikan ke teks." "S")
       (ez:Log 
         "Gagal! Pastikan teks mengandung pola skala seperti '1:100' atau '1 : 50'."
@@ -7653,6 +7731,8 @@
   (princ "\n      * PMC       : Play Macro (Langsung jalankan rekaman macro pada objek terpilih)")
   (princ "\n      * RL/RELOAD : Hot-Reload manual file LISP ini tanpa restart AutoCAD")
   (princ "\n      * EZAR      : Toggle ON/OFF Auto-Reload Watcher (Otomatis reload saat di-save)")
+  (princ "\n      * EZLICENSE : Status Lisensi, HWID & Aktivasi Pro")
+  (princ "\n      * EZUPDATE  : Cek & Pasang Update Terbaru dari GitHub Releases")
   (princ "\n      * EZ/ERZYSH : Menu Utama Interaktif  |  EZHELP : Tampilkan panduan ini")
   (princ "\n===============================================================================\n")
   (princ)
@@ -7686,7 +7766,10 @@
     )
   )
 
-  (if docRoute 
+  (if (and docRoute
+           (or (= docRoute "Help")
+               (= docRoute "SapHelp")
+               (ez:EnsureLicense docRoute)))
     (cond 
       ((= docRoute "Bulk") (ez:RunBulk ezDoc))
       ((= docRoute "Page") (ez:RunPage ezDoc))
@@ -7751,7 +7834,7 @@
 ;; Macro Aliases
 (defun c:MC () (ez:RunProtected 'ez:RunMacroRecorder))
 (defun c:EZM () (ez:RunProtected 'ez:RunMacroRecorder))
-(defun c:PMC () (ez:PlayMacro) (princ))
+(defun c:PMC () (if (ez:EnsureLicense "PMC") (ez:PlayMacro)) (princ))
 
 ;; ==============================================================================
 ;; [ SECTION 9.2: HOT-RELOAD & AUTO-WATCHER ENGINE ]
@@ -7844,6 +7927,6 @@
 (princ "\n  Bridge 2D : EZAG (Arch) | EZA (Jagged) | EZTZ (Truss) | EZH (Hangers)")
 (princ "\n  Bridge 3D : EZ3D (Erect) | EZDG (Deck+3DFace) | EZB3D (Brace) | EZSAP")
 (princ "\n  Drafting  : EZB EZP EZS EZL EZT EZR EZN EZF EZC EZVA EZV EZVO EZPLOT | Macro: MC PMC")
-(princ "\n  DevTools  : RL / RELOAD (Hot-Reload) | EZAR (Auto-Reload Watcher)")
+(princ "\n  DevTools  : RL / RELOAD (Hot-Reload) | EZAR (Auto-Reload Watcher) | EZLICENSE | EZUPDATE")
 (princ "\n=========================================================================")
 (princ)

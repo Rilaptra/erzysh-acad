@@ -97,6 +97,50 @@ namespace Erzysh.Ribbon
             }
         }
 
+        [CommandMethod("EZLICENSE")]
+        public void ShowLicenseCommand()
+        {
+            ErzyshSecurity.ShowLicenseStatusDialog();
+        }
+
+        [CommandMethod("EZKEYGEN")]
+        public void KeyGeneratorCommand()
+        {
+            ErzyshSecurity.ShowKeyGeneratorDialog();
+        }
+
+        [CommandMethod("EZUPDATE")]
+        public void CheckUpdateCommand()
+        {
+            ErzyshUpdater.CheckForUpdatesManual();
+        }
+
+        [LispFunction("ez:CheckLicense")]
+        public TypedValue CheckLicenseLisp(ResultBuffer args)
+        {
+            string featureName = string.Empty;
+            if (args != null)
+            {
+                foreach (TypedValue tv in args)
+                {
+                    if (tv.TypeCode == (int)LispDataType.Text && tv.Value is string s && !string.IsNullOrWhiteSpace(s))
+                    {
+                        featureName = s;
+                        break;
+                    }
+                }
+            }
+
+            bool allowed = ErzyshSecurity.CheckFeatureAccess(featureName);
+            return new TypedValue((int)(allowed ? LispDataType.T_atom : LispDataType.Nil));
+        }
+
+        [LispFunction("ez:GetLicenseTier")]
+        public TypedValue GetLicenseTierLisp(ResultBuffer args)
+        {
+            return new TypedValue((int)LispDataType.Text, ErzyshSecurity.GetLicenseTier());
+        }
+
         /// <summary>
         /// Dipanggil otomatis oleh perintah RL (Hot-Reload) di ERZYSH4.lsp agar Ribbon langsung update live!
         /// </summary>
@@ -209,6 +253,8 @@ namespace Erzysh.Ribbon
             {
                 tab.IsActive = true;
             }
+
+            ErzyshUpdater.CheckForUpdatesSilentAsync();
 
             return loadedFromLsp;
         }
@@ -358,6 +404,10 @@ namespace Erzysh.Ribbon
             col.Items.Add(MakeSmallButton("EZRIBBON", "Refresh Ribbon", "RB", ColDevTools, "Muat ulang Ribbon dari ERZYSH4.lsp."));
             col.Items.Add(new RibbonRowBreak());
             col.Items.Add(MakeSmallButton("EZHELP", "Cheat Sheet", "?", ColDevTools, "Tampilkan daftar lengkap perintah."));
+            col.Items.Add(new RibbonRowBreak());
+            col.Items.Add(MakeSmallButton("EZLICENSE", "Status Lisensi", "LIC", "#D97706", "Status lisensi, HWID perangkat, dan aktivasi Pro."));
+            col.Items.Add(new RibbonRowBreak());
+            col.Items.Add(MakeSmallButton("EZUPDATE", "Cek Update", "UPD", "#D97706", "Periksa & pasang pembaruan terbaru dari GitHub Releases."));
             src.Items.Add(col);
             return new RibbonPanel { Source = src };
         }
@@ -434,6 +484,8 @@ namespace Erzysh.Ribbon
             if (!(parameter is RibbonCommandItem item)) return;
             string cmd = item.CommandParameter as string;
             if (string.IsNullOrWhiteSpace(cmd)) return;
+
+            if (!ErzyshSecurity.CheckFeatureAccess(cmd)) return;
 
             Document doc = Application.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
