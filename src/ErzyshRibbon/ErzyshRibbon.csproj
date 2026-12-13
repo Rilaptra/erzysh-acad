@@ -10,7 +10,7 @@
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <AssemblyTitle>ERZYSH Toolkit Native Ribbon for Civil 3D / AutoCAD 2024</AssemblyTitle>
-    <Version>4.2.1</Version>
+    <Version>4.3.0</Version>
 
     <!-- Default: pakai NuGet AutoCAD.NET 24.3.0 agar bisa build di GitHub Actions tanpa instalasi AutoCAD -->
     <!-- Opsional offline: dotnet build -p:UseLocalAcad=true -p:AcadDir="C:\Program Files\Autodesk\AutoCAD 2024" -->
